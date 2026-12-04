@@ -108,6 +108,31 @@
   .step p{margin:4px 0 0;color:var(--muted);font-size:13px;line-height:1.45}
   @media(max-width:560px){.steps{grid-template-columns:1fr}.step{display:flex;gap:14px;align-items:flex-start}.step p{margin-top:2px}}
 
+  /* JEREMY'S FAVOURITES */
+  .fav-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media(max-width:560px){.fav-grid{grid-template-columns:1fr}}
+  .fav{
+    text-align:left;width:100%;cursor:pointer;color:var(--ink);
+    background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 15px;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  .fav:hover{border-color:var(--line2)}
+  .fav[aria-checked="true"]{border-color:var(--lime);box-shadow:0 0 0 2px var(--lime)}
+  .fav .ftop{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .fav .ftag{
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;font-weight:700;
+    letter-spacing:.14em;text-transform:uppercase;color:#0a120a;background:var(--lime);
+    border-radius:6px;padding:3px 8px;
+  }
+  .fav .fcat{font-size:12px;font-weight:700;color:var(--lime);letter-spacing:.04em;text-transform:uppercase}
+  .fav strong{display:block;font-size:17.5px;margin-top:8px;line-height:1.2}
+  .fav p{margin:5px 0 0;color:var(--muted);font-size:13.5px;line-height:1.45}
+  .fav .fpick{display:inline-block;margin-top:9px;color:var(--lime);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase}
+  .fav[aria-checked="true"] .fpick::after{content:" — Locked in ✓";color:var(--ink);letter-spacing:.05em}
+  .fav-msg{display:none;margin:12px 0 0;font-size:14px;color:var(--muted);line-height:1.5}
+  .fav-msg.show{display:block}
+  .fav-msg strong{color:var(--lime)}
+
   /* SECTIONS */
   section{margin-top:26px}
   .sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px}
@@ -221,6 +246,15 @@
   .trip-item b{display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
   .trip-item p{margin:0;font-size:13.5px;line-height:1.5;color:var(--ink)}
   .venue-note{margin-top:12px;font-size:13px;color:var(--muted2);line-height:1.5}
+  .ownspot{margin-top:10px;background:#0a110a;border:1px solid var(--line);border-radius:14px;padding:14px 15px}
+  .ownspot.on{border-color:var(--lime);box-shadow:0 0 0 2px var(--lime)}
+  .own-toggle{
+    width:100%;text-align:left;background:none;border:0;cursor:pointer;padding:0;color:var(--lime);
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;font-weight:700;
+    letter-spacing:.18em;text-transform:uppercase;
+  }
+  .own-hint{margin:6px 0 0;color:var(--muted);font-size:13.5px;line-height:1.5}
+  .own-fields{margin-top:12px;display:grid;gap:12px}
 
   .check{display:flex;gap:12px;align-items:flex-start;background:#0a110a;border:1px solid var(--line);border-radius:12px;padding:13px 14px;cursor:pointer}
   .check input{width:22px;height:22px;flex:0 0 22px;accent-color:var(--lime);margin:1px 0 0}
@@ -295,6 +329,13 @@
   </header>
 
   <form id="bookingForm" novalidate>
+    <section aria-labelledby="favHead">
+      <div class="sec-head"><h2 id="favHead">★ Jeremy’s favourites</h2><p>My list — straight from me</p></div>
+      <p class="mission-sub" style="margin-top:0">These are my spots and my things — the places I actually rate and the activities I’m always down for. Tap one and it becomes the plan’s location on your request. For anywhere we’re eating or drinking, my one rule still stands: <strong style="color:var(--ink)">real vegan options for me</strong> — the spot itself doesn’t have to be fully vegan.</p>
+      <div class="fav-grid" id="favGrid" role="radiogroup" aria-label="Jeremy's favourite spots and activities"></div>
+      <p class="fav-msg" id="favMsg" aria-live="polite"></p>
+    </section>
+
     <section aria-labelledby="typeHead">
       <div class="mission-head"><h2 id="typeHead">Choose your mission</h2></div>
       <p class="mission-sub">Seven ways we can link up. Tap the one that fits — I’ll take it from there.</p>
@@ -431,6 +472,7 @@
         </div>
 
         <div class="venue-panel" id="venuePanel" aria-live="polite"></div>
+        <div class="venue-panel" id="wellnessPanel" aria-live="polite"></div>
       </div>
     </section>
 
@@ -475,7 +517,77 @@
 <script>
 (function(){
   var BOOKING_EMAIL = "jeremygordon6@gmail.com";
-  var state = { type: "Family & Daughters", duration: 60, format: "In person", area: "Downtown Core", venue: null };
+  var state = { type: "Family & Daughters", duration: 60, format: "In person", area: "Downtown Core", venue: null, wvenue: null, wvenueArea: null, favourite: null, own: { active: false, name: "", addr: "", applied: "" } };
+
+  /* ---- Jeremy's favourites — his own list, in his words ----
+     Spots and activities he named himself. Tapping one makes it the
+     location on the request. No invented addresses or menus here —
+     each card links out to Maps so the requester can pull directions. */
+  var FAVOURITES = [
+    { name:"Mill Street Brewery", cat:"Eat & Drink", area:"Distillery District", blurb:"Brewpub in the Distillery — casual drinks and a bite, full pub menu for the crew, vegan options for me." },
+    { name:"GRETA Bar", cat:"Arcade & Nightlife", area:"Yonge St, Downtown", blurb:"Arcade bar energy — games, drinks, street-food style eats. Loud, fun, zero stuffiness." },
+    { name:"Othership", cat:"Wellness & Recovery", area:"Toronto", blurb:"Sauna and cold plunge done right. My reset button — come ready to breathe through it." },
+    { name:"NRG Haus | Social Wellness Club", cat:"Wellness & Recovery", area:"Toronto", blurb:"Social wellness club on my list — recovery, community, good energy." },
+    { name:"NOYAA", cat:"Nightlife", area:"Toronto", blurb:"One of my night-out picks — good music, good people, late energy." },
+    { name:"Cactus Club Cafe", cat:"Eat & Drink", area:"Toronto", blurb:"Mixed menu that works for everybody — full menu for the crew and a dedicated plant-based menu for me." },
+    { name:"Bar Poet", cat:"Bar & Pizza", area:"Queen West", blurb:"Poetry-themed bar with pizza and drinks — chill room, easy hang, vegan options on the menu." },
+    { name:"Poetry Jazz Café", cat:"Live Music & Jazz", area:"Kensington Market", blurb:"Poetry and live jazz in Kensington — spoken word, soul, and a room that actually listens." },
+    { name:"Casa Madera", cat:"Eat & Drink", area:"King West", blurb:"Upscale Mexican-Mediterranean at 1 Hotel — full menu for the crew, vegetable-forward plates for me." },
+    { name:"Sweat and Tonic", cat:"Training & Wellness", area:"Downtown", blurb:"Where I train — classes, gym floor, and recovery. Come ready to work." },
+    { name:"Gun Ranges", cat:"Active", area:"Toronto area", blurb:"Range day — one of my active picks. We sort the spot and the booking together." },
+    { name:"Biking", cat:"Active", area:"Toronto", blurb:"Waterfront, trails, city loops — pick a route and let’s ride." },
+    { name:"Honey’s Ice Cream", cat:"Sweet Treat", area:"Toronto", blurb:"Ice cream stop on my list — plant-based scoops for me, the full case for everybody else." }
+  ];
+
+  function renderFavourites(){
+    var grid = document.getElementById('favGrid');
+    var html = "";
+    FAVOURITES.forEach(function(f, i){
+      var checked = state.favourite && state.favourite.name === f.name;
+      html += '<button type="button" class="fav" role="radio" aria-checked="'+(checked?'true':'false')+'" data-fi="'+i+'">';
+      html += '<span class="ftop"><span class="ftag">★ Fav</span><span class="fcat">'+f.cat+' · '+f.area+'</span></span>';
+      html += '<strong>'+f.name+'</strong>';
+      html += '<p>'+f.blurb+'</p>';
+      html += '<span class="fpick">Make it this one</span>';
+      html += '</button>';
+    });
+    grid.innerHTML = html;
+    var msg = document.getElementById('favMsg');
+    if(state.favourite){
+      msg.innerHTML = 'Locked in: <strong>'+state.favourite.name+'</strong> — it’s set as the location on your request below. Tap it again to clear it, or just type your own spot in Step 03.';
+      msg.classList.add('show');
+    } else {
+      msg.innerHTML = "";
+      msg.classList.remove('show');
+    }
+  }
+  document.getElementById('favGrid').addEventListener('click', function(e){
+    var btn = e.target.closest('.fav'); if(!btn) return;
+    var f = FAVOURITES[parseInt(btn.getAttribute('data-fi'),10)];
+    if(!f) return;
+    var locInput = document.getElementById('fLocation');
+    if(state.favourite && state.favourite.name === f.name){
+      state.favourite = null;
+      if(locInput.value.indexOf(f.name) === 0) locInput.value = "";
+    } else {
+      state.favourite = f;
+      state.venue = null;
+      state.wvenue = null;
+      state.own.active = false; state.own.applied = "";
+      locInput.value = f.name+" — "+f.area+", Toronto";
+      if(state.format !== "In person"){
+        state.format = "In person";
+        document.querySelectorAll('#formatPills .pill').forEach(function(b){
+          b.setAttribute('aria-pressed', b.getAttribute('data-format') === 'In person' ? 'true' : 'false');
+        });
+        document.getElementById('areaWrap').style.display = '';
+      }
+    }
+    renderFavourites();
+    renderVenues();
+    renderWellness();
+  });
+  renderFavourites();
 
   /* ---- Venue picks by area — vegan options guaranteed, not vegan-only ----
      Picks are a mix: some fully plant-based favourites, and plenty of
@@ -736,6 +848,7 @@
       html += '<div class="trip-item"><b>Streetcar · bus · walk</b><p>'+trip.streetcar+'</p></div>';
       html += '</div></div>';
     }
+    html += ownSpotHTML();
     html += '<p class="venue-note">These are my suggestions, not a reservation — I’ll confirm the final spot when I accept. Hours can switch up, so check the map link on the day to be safe.</p>';
     panel.innerHTML = html;
   }
@@ -744,10 +857,12 @@
     var v = (VENUES[state.area]||[])[parseInt(card.getAttribute('data-vi'),10)];
     if(!v) return;
     state.venue = v;
+    state.own.active = false; state.own.applied = "";
     document.getElementById('fLocation').value = v.name+" — "+v.addr;
     renderVenues();
   }
   document.getElementById('venuePanel').addEventListener('click', function(e){
+    if(e.target.closest('.own-toggle')){ toggleOwn(document.getElementById('venuePanel')); return; }
     var card = e.target.closest('.venue'); if(!card) return;
     if(e.target.closest('a')) return;
     pickVenue(card);
@@ -758,12 +873,209 @@
     e.preventDefault(); pickVenue(card);
   });
 
+  /* ---- Suggest your own spot — shared by both suggestion panels ----
+     The visitor can skip Jeremy's picks entirely and name their own
+     place (name, plus address or area if they have it). It becomes the
+     request location and rides into the email + invite, clearly marked
+     as the visitor's own suggestion. State lives outside the panels so
+     re-renders never wipe what's been typed. */
+  function escAttr(s){ return String(s || "").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;"); }
+  function ownSpotHTML(){
+    var on = state.own.active;
+    var html = '<div class="ownspot'+(on?' on':'')+'">';
+    html += '<button type="button" class="own-toggle" aria-expanded="'+(on?'true':'false')+'">'+(on?'Your own spot — details below':'Suggest your own spot')+'</button>';
+    html += '<p class="own-hint">Got somewhere else in mind instead? '+(on?'Type it here — it becomes the location on your request, clearly marked as your own suggestion.':'Tap above and type it — it becomes the location on your request, clearly marked as your own suggestion.')+'</p>';
+    if(on){
+      html += '<div class="own-fields">';
+      html += '<label class="field"><span>Name of the spot *</span><input type="text" class="own-name" placeholder="e.g. The gym, studio, spa or café you have in mind" value="'+escAttr(state.own.name)+'"></label>';
+      html += '<label class="field"><span>Address or area (if you have it)</span><input type="text" class="own-addr" placeholder="e.g. 123 Queen St W, or just “Liberty Village”" value="'+escAttr(state.own.addr)+'"></label>';
+      html += '</div>';
+    }
+    html += '</div>';
+    return html;
+  }
+  function syncOwn(){
+    var loc = document.getElementById('fLocation');
+    var next = state.own.name ? state.own.name + (state.own.addr ? ' — ' + state.own.addr : '') : '';
+    if(state.own.active && next) loc.value = next;
+    else if(state.own.active && !next && loc.value === state.own.applied) loc.value = '';
+    state.own.applied = next;
+    document.querySelectorAll('.own-name').forEach(function(i){ if(document.activeElement !== i) i.value = state.own.name; });
+    document.querySelectorAll('.own-addr').forEach(function(i){ if(document.activeElement !== i) i.value = state.own.addr; });
+  }
+  function ownInputHandler(e){
+    var t = e.target;
+    if(t.classList && t.classList.contains('own-name')) state.own.name = t.value;
+    else if(t.classList && t.classList.contains('own-addr')) state.own.addr = t.value;
+    else return;
+    syncOwn();
+  }
+  function toggleOwn(panel){
+    var turningOn = !state.own.active;
+    state.own.active = turningOn;
+    var loc = document.getElementById('fLocation');
+    if(turningOn){
+      var hadPick = !!(state.venue || state.wvenue || state.favourite);
+      state.venue = null; state.wvenue = null;
+      if(state.favourite){ state.favourite = null; renderFavourites(); }
+      if(state.own.name) syncOwn();
+      else if(hadPick) loc.value = '';
+    } else {
+      if(state.own.applied && loc.value === state.own.applied) loc.value = '';
+      state.own.applied = '';
+    }
+    renderVenues();
+    renderWellness();
+    if(turningOn && panel){
+      var inp = panel.querySelector('.own-name');
+      if(inp) inp.focus();
+    }
+  }
+
+  /* ---- Training & Wellness picks by area ----
+     Shown only for the Training & Wellness mission, in person — the same
+     mechanic as the food & drink picks: keyed to the selected area, same
+     card format (what it is, why it fits, parking, getting there, map
+     link), tap to make it the request location. Distillery & Corktown
+     and Midtown have no dedicated spot, so they get the Downtown Core
+     picks, labelled as the closest options. */
+  var WELLNESS = {
+    "Downtown Core": [
+      { name:"Sweat and Tonic — The Well", type:"Training & Classes", tag:"Jeremy’s HYROX home base", addr:"486 Front St W, The Well",
+        why:"Classes and training at The Well — Jeremy’s HYROX home base. Strength, conditioning and engine work with proper coaching; the train-hard option.",
+        parking:"Underground parking at The Well (entrances off Front St W / Wellington St W), plus Green P lots around King & Spadina.",
+        transit:"St. Andrew station (Line 1), then a short walk west; 504 King and 511 Bathurst streetcars stop close, and Union Station is about a 10-minute walk." },
+      { name:"Tonic Spa — Private Hot & Cold Therapy Suite", type:"Private Recovery Suite", tag:"Sauna · cold plunge · up to 4", addr:"486 Front St W, The Well",
+        why:"A private hot and cold therapy suite at The Well — your own sauna and cold plunge for up to 4 people, plus red light and compression therapy and the pool deck. Recovery without the crowd.",
+        parking:"Underground parking at The Well (entrances off Front St W / Wellington St W), plus Green P lots around King & Spadina.",
+        transit:"St. Andrew station (Line 1), then a short walk west; 504 King and 511 Bathurst streetcars stop close, and Union Station is about a 10-minute walk." },
+      { name:"Othership Adelaide", type:"Sauna & Ice Bath", tag:"Social sessions", addr:"425 Adelaide St W",
+        why:"Social sauna and ice bath sessions — guided classes and free-flow hangs with real energy. The recharge-with-people option.",
+        parking:"Street parking on Adelaide and paid lots / Green P around Spadina & King.",
+        transit:"St. Andrew station (Line 1), then walk west; or the 504 King streetcar to Spadina." },
+      { name:"Elmwood Spa", type:"Day Spa", tag:"Water therapies & treatments", addr:"18 Elm St",
+        why:"Classic downtown day spa in a heritage building — water therapies, massages and treatments at a calmer pace. The slow-down option.",
+        parking:"Paid parking at the Eaton Centre / Atrium on Bay and Green P lots off Elm & Bay.",
+        transit:"Dundas station (Line 1) is steps away; the 505 Dundas streetcar runs past the door." }
+    ],
+    "Yorkville & Annex": [
+      { name:"Othership Yorkville", type:"Sauna & Ice Bath", tag:"Recovery focused", addr:"110 Bloor St W",
+        why:"Sauna and ice baths in Yorkville — quieter and more recovery-focused than the downtown room. Jeremy’s Co-Pilot home turf.",
+        parking:"Manulife Centre parking on Bloor and Green P Yorkville lots (Yorkville Ave / Cumberland St).",
+        transit:"Bay station (Line 2) is right there; Bloor-Yonge (Line 1/2) is a short walk east." },
+      { name:"Sweat and Tonic Yorkville", type:"Training & Spa", tag:"Train + treatments", addr:"19 Yorkville Ave",
+        why:"Training plus spa treatments under one Yorkville roof — get the work in, then recover properly without moving locations.",
+        parking:"Green P Yorkville lots (Yorkville Ave / Cumberland St) and Manulife Centre parking on Bloor.",
+        transit:"Bay station (Line 2), then a 3-minute walk into Yorkville." }
+    ],
+    "Queen West / West End": [
+      { name:"NRG Haus", type:"Social Sauna & Cold Plunge", tag:"90-minute sessions", addr:"171 East Liberty St, Liberty Village",
+        why:"A 60-person sauna, cold plunges at two temperatures and an alcohol-free wellness lounge — 90-minute sessions, social but centred on recovery. One of Jeremy’s own favourites.",
+        parking:"Green P and paid lots throughout Liberty Village, off Liberty St and East Liberty St.",
+        transit:"Exhibition GO station is a short walk; the 504 King streetcar stops at Strachan / Atlantic, and the 63 Ossington bus runs down to Liberty." },
+      { name:"Hammam Spa by Céla", type:"Hammam & Spa", tag:"Turkish hammam ritual", addr:"602 King St W",
+        why:"The Turkish hammam ritual — steam, scrub and rinse in a marble room. A proper reset, and a different gear from the sauna-and-plunge circuit.",
+        parking:"Paid lots around King & Bathurst and Green P off Adelaide; the streetcar is often easier.",
+        transit:"504 King streetcar to Bathurst; or St. Andrew station (Line 1) then the 504 west." },
+      { name:"Alter College West", type:"Sauna & Cold Plunge", tag:"Contrast therapy", addr:"College St W, West End",
+        why:"Sauna and cold plunge contrast therapy on the west side — book a session, alternate hot and cold, leave reset.",
+        parking:"Green P lots off College St and side-street parking around Little Italy / Trinity-Bellwoods.",
+        transit:"506 Carlton streetcar runs along College; Queen’s Park station (Line 1) then the 506 west." }
+    ],
+    "East End": [
+      { name:"Alter Leslieville", type:"Sauna & Cold Plunge", tag:"Contrast therapy", addr:"Leslieville, Queen St E",
+        why:"Sauna and cold plunge contrast therapy in Leslieville — the east-side outpost of the Alter setup, same hot-cold rhythm.",
+        parking:"Street parking on Queen East and side streets, plus Green P lots along Queen E — easier than downtown.",
+        transit:"501 Queen streetcar east to Leslieville; or Pape station (Line 2) then the bus / streetcar south." },
+      { name:"Element Outdoor Sauna", type:"Outdoor Sauna", tag:"Private contrast sessions", addr:"Danforth Ave E, Greektown",
+        why:"A rooftop outdoor sauna on the Danforth with private contrast sessions — hot, cold, fresh air and skyline views.",
+        parking:"Green P lots along the Danforth and street parking — plentiful compared with downtown.",
+        transit:"Line 2 along the Danforth (Broadview, Chester or Pape stations), then a short walk." }
+    ]
+  };
+
+  function wellnessList(){
+    if(state.area === "Distillery & Corktown" || state.area === "Midtown") return { list: WELLNESS["Downtown Core"], fallback: true };
+    return { list: WELLNESS[state.area] || [], fallback: false };
+  }
+
+  function renderWellness(){
+    var panel = document.getElementById('wellnessPanel');
+    var show = state.format === "In person" && state.type === "Training & Wellness";
+    panel.classList.toggle('show', show);
+    if(!show) return;
+    var res = wellnessList();
+    var list = res.list;
+    var trip = TRIPS[state.area];
+    var html = "";
+    if(res.fallback){
+      html += '<h3>Closest training &amp; wellness spots to <span>'+state.area+'</span></h3>';
+      html += '<p class="vsub">No dedicated spot listed in '+state.area+' yet — these Downtown Core picks are the closest options, and an easy hop from there.</p>';
+    } else {
+      html += '<h3>Train &amp; recover — spots in <span>'+state.area+'</span></h3>';
+    }
+    html += '<p class="vsub">Training, sauna, cold plunge and proper recovery — the spots I’d actually book for a Training &amp; Wellness session in this area. Each one’s got parking + how to get there. Tap a spot and it becomes the location on your request.</p>';
+    html += '<div class="venue-grid" role="radiogroup" aria-label="Training and wellness suggestions for '+state.area+'">';
+    list.forEach(function(v, i){
+      var checked = state.wvenue && state.wvenue.name === v.name;
+      html += '<div class="venue" role="radio" tabindex="0" aria-checked="'+(checked?'true':'false')+'" data-wi="'+i+'">';
+      html += '<span class="vtop"><span class="vtype">'+v.type+'</span><span class="vplant">'+v.tag+'</span></span>';
+      html += '<strong>'+v.name+'</strong><span class="vaddr" style="display:block">'+v.addr+'</span>';
+      html += '<p>'+v.why+'</p>';
+      html += '<span class="vmeta" style="display:block"><span>Parking</span>'+v.parking+'<span>Getting there</span>'+v.transit+'</span>';
+      html += '<span class="vlinks"><a href="'+mapsLink(v.name+" "+v.addr+" Toronto")+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">Directions &amp; map →</a></span>';
+      html += '<span class="vpick">Let’s go here</span>';
+      html += '</div>';
+    });
+    html += '</div>';
+    if(trip){
+      html += '<div class="trip"><h4>Getting there — '+state.area+'</h4><div class="trip-grid">';
+      html += '<div class="trip-item"><b>By car · parking</b><p>'+trip.drive+'</p></div>';
+      html += '<div class="trip-item"><b>Subway · TTC</b><p>'+trip.subway+'</p></div>';
+      html += '<div class="trip-item"><b>Streetcar · bus · walk</b><p>'+trip.streetcar+'</p></div>';
+      html += '</div></div>';
+    }
+    html += ownSpotHTML();
+    html += '<p class="venue-note">These are my suggestions, not a reservation — I’ll confirm the final spot when I accept. Session times can switch up, so check the map link on the day to be safe.</p>';
+    panel.innerHTML = html;
+  }
+
+  function pickWellness(card){
+    var res = wellnessList();
+    var v = res.list[parseInt(card.getAttribute('data-wi'),10)];
+    if(!v) return;
+    state.wvenue = v;
+    state.wvenueArea = res.fallback ? "Downtown Core (closest to "+state.area+")" : state.area;
+    state.own.active = false; state.own.applied = "";
+    document.getElementById('fLocation').value = v.name+" — "+v.addr;
+    renderWellness();
+  }
+  document.getElementById('wellnessPanel').addEventListener('click', function(e){
+    if(e.target.closest('.own-toggle')){ toggleOwn(document.getElementById('wellnessPanel')); return; }
+    var card = e.target.closest('.venue'); if(!card) return;
+    if(e.target.closest('a')) return;
+    pickWellness(card);
+  });
+  document.getElementById('wellnessPanel').addEventListener('keydown', function(e){
+    if(e.key !== 'Enter' && e.key !== ' ') return;
+    var card = e.target.closest('.venue'); if(!card || e.target.closest('a')) return;
+    e.preventDefault(); pickWellness(card);
+  });
+  document.getElementById('venuePanel').addEventListener('input', ownInputHandler);
+  document.getElementById('wellnessPanel').addEventListener('input', ownInputHandler);
+  renderWellness();
+
   document.getElementById('fFood').addEventListener('change', renderVenues);
   document.getElementById('fNotes').addEventListener('input', renderVenues);
   document.getElementById('fLocation').addEventListener('input', function(){
-    // Typing a different location by hand clears a tapped venue pick.
-    if(state.venue && document.getElementById('fLocation').value.indexOf(state.venue.name) !== 0) state.venue = null;
+    // Typing a different location by hand clears a tapped venue/favourite pick.
+    var val = document.getElementById('fLocation').value;
+    if(state.venue && val.indexOf(state.venue.name) !== 0) state.venue = null;
+    if(state.wvenue && val.indexOf(state.wvenue.name) !== 0) state.wvenue = null;
+    if(state.own.active && state.own.name && val.indexOf(state.own.name) !== 0){ state.own.active = false; state.own.applied = ""; }
+    if(state.favourite && val.indexOf(state.favourite.name) !== 0){ state.favourite = null; renderFavourites(); }
     renderVenues();
+    renderWellness();
   });
 
   function setDuration(min){
@@ -787,6 +1099,7 @@
     btn.setAttribute('aria-checked','true');
     state.type = btn.getAttribute('data-type');
     setDuration(parseInt(btn.getAttribute('data-min'),10));
+    renderWellness();
     setStep(2);
     document.getElementById('youHead').scrollIntoView({behavior:'smooth', block:'start'});
   });
@@ -811,11 +1124,14 @@
     btn.setAttribute('aria-pressed','true');
     state.area = btn.getAttribute('data-area');
     state.venue = null;
+    state.wvenue = null;
     renderVenues();
+    renderWellness();
   });
   document.getElementById('formatPills').addEventListener('click', function(){
     document.getElementById('areaWrap').style.display = state.format === 'In person' ? '' : 'none';
     renderVenues();
+    renderWellness();
   });
 
   // Default date = tomorrow, time = 17:00
@@ -853,6 +1169,8 @@
     lines.push('');
     lines.push('When: '+when.label+' (Toronto / ET) · '+durLabel(state.duration));
     lines.push('Format: '+state.format+(loc ? ' — '+loc : (state.format==='In person' ? ' — Downtown Toronto' : '')));
+    if(state.favourite) lines.push('Jeremy’s favourite pick: '+state.favourite.name+' ('+state.favourite.cat+' · '+state.favourite.area+') — from his own favourites list on the booking page.');
+    if(state.own.active && state.own.name) lines.push('Visitor’s own suggested spot: '+state.own.name+(state.own.addr ? ' — '+state.own.addr : '')+' — suggested by the visitor, not one of the page’s picks.');
     lines.push('From: '+name);
     if(email) lines.push('Email: '+email);
     if(phone) lines.push('Phone: '+phone);
@@ -876,8 +1194,14 @@
       } else if(food){
         lines.push('Venue: didn’t lock one in yet — the booking page showed me suggestions for '+state.area+' (mixed-menu spots with vegan options for Jeremy, plus some fully plant-based favourites — vegan options for Jeremy are a must, vegan-only is not).');
       }
+      if(state.wvenue){
+        var w = state.wvenue;
+        lines.push('Suggested wellness venue ('+state.wvenueArea+'): '+w.name+' — '+w.addr+' · '+w.type);
+        lines.push('Wellness venue parking: '+w.parking);
+        lines.push('Wellness venue getting there: '+w.transit);
+      }
       var trip = TRIPS[state.area];
-      if(trip && (food || state.venue)){
+      if(trip && (food || state.venue || state.wvenue)){
         lines.push('Trip plan — '+state.area+':');
         lines.push('  By car / parking: '+trip.drive);
         lines.push('  Subway / TTC: '+trip.subway);
