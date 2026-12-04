@@ -329,13 +329,6 @@
   </header>
 
   <form id="bookingForm" novalidate>
-    <section aria-labelledby="favHead">
-      <div class="sec-head"><h2 id="favHead">★ Jeremy’s favourites</h2><p>My list — straight from me</p></div>
-      <p class="mission-sub" style="margin-top:0">These are my spots and my things — the places I actually rate and the activities I’m always down for. Tap one and it becomes the plan’s location on your request. For anywhere we’re eating or drinking, my one rule still stands: <strong style="color:var(--ink)">real vegan options for me</strong> — the spot itself doesn’t have to be fully vegan.</p>
-      <div class="fav-grid" id="favGrid" role="radiogroup" aria-label="Jeremy's favourite spots and activities"></div>
-      <p class="fav-msg" id="favMsg" aria-live="polite"></p>
-    </section>
-
     <section aria-labelledby="typeHead">
       <div class="mission-head"><h2 id="typeHead">Choose your mission</h2></div>
       <p class="mission-sub">Seven ways we can link up. Tap the one that fits — I’ll take it from there.</p>
@@ -473,6 +466,12 @@
 
         <div class="venue-panel" id="venuePanel" aria-live="polite"></div>
         <div class="venue-panel" id="wellnessPanel" aria-live="polite"></div>
+        <div class="venue-panel" id="favPanel" aria-live="polite">
+          <h3>Jeremy’s favourites — <span>Wildcard picks</span></h3>
+          <p class="vsub">You picked Wildcard, so here’s my list — straight from me. These are my spots and my things — the places I actually rate and the activities I’m always down for. Tap one and it becomes the plan’s location on your request. For anywhere we’re eating or drinking, my one rule still stands: <strong>real vegan options for me</strong> — the spot itself doesn’t have to be fully vegan.</p>
+          <div class="fav-grid" id="favGrid" role="radiogroup" aria-label="Jeremy's favourite spots and activities" style="margin-top:14px"></div>
+          <p class="fav-msg" id="favMsg" aria-live="polite"></p>
+        </div>
       </div>
     </section>
 
@@ -540,6 +539,12 @@
   ];
 
   function renderFavourites(){
+    var panel = document.getElementById('favPanel');
+    if(panel){
+      var showFav = state.type === "Wildcard — Something Else";
+      panel.classList.toggle('show', showFav);
+      if(!showFav) return;
+    }
     var grid = document.getElementById('favGrid');
     var html = "";
     FAVOURITES.forEach(function(f, i){
@@ -554,7 +559,7 @@
     grid.innerHTML = html;
     var msg = document.getElementById('favMsg');
     if(state.favourite){
-      msg.innerHTML = 'Locked in: <strong>'+state.favourite.name+'</strong> — it’s set as the location on your request below. Tap it again to clear it, or just type your own spot in Step 03.';
+      msg.innerHTML = 'Locked in: <strong>'+state.favourite.name+'</strong> — it’s set as the location on your request. Tap it again to clear it, or just type your own spot in the Location field above.';
       msg.classList.add('show');
     } else {
       msg.innerHTML = "";
@@ -857,6 +862,7 @@
     var v = (VENUES[state.area]||[])[parseInt(card.getAttribute('data-vi'),10)];
     if(!v) return;
     state.venue = v;
+    if(state.favourite){ state.favourite = null; renderFavourites(); }
     state.own.active = false; state.own.applied = "";
     document.getElementById('fLocation').value = v.name+" — "+v.addr;
     renderVenues();
@@ -1046,6 +1052,7 @@
     if(!v) return;
     state.wvenue = v;
     state.wvenueArea = res.fallback ? "Downtown Core (closest to "+state.area+")" : state.area;
+    if(state.favourite){ state.favourite = null; renderFavourites(); }
     state.own.active = false; state.own.applied = "";
     document.getElementById('fLocation').value = v.name+" — "+v.addr;
     renderWellness();
@@ -1098,7 +1105,13 @@
     typeGroup.querySelectorAll('.mod').forEach(function(b){ b.setAttribute('aria-checked','false'); });
     btn.setAttribute('aria-checked','true');
     state.type = btn.getAttribute('data-type');
+    if(state.type !== "Wildcard — Something Else" && state.favourite){
+      var favLoc = document.getElementById('fLocation');
+      if(favLoc.value.indexOf(state.favourite.name) === 0) favLoc.value = "";
+      state.favourite = null;
+    }
     setDuration(parseInt(btn.getAttribute('data-min'),10));
+    renderFavourites();
     renderWellness();
     setStep(2);
     document.getElementById('youHead').scrollIntoView({behavior:'smooth', block:'start'});
