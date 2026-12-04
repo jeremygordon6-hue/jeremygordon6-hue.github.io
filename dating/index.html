@@ -168,10 +168,17 @@
   .handle-wrap input{flex:1}
   .spots-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
   .spots-list a{border:1px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:999px;padding:7px 12px;font-size:.85rem;font-weight:600;text-decoration:none}
-  .suggest-card{display:block;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;text-decoration:none;color:var(--ink)}
+  .suggest-card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;color:var(--ink)}
+  .suggest-card .suggest-pick{display:block;width:100%;background:none;border:0;padding:0;text-align:left;color:var(--ink);cursor:pointer}
   .suggest-card b{display:block;font-size:.98rem}
   .suggest-card span{display:block;color:var(--ink2);font-size:.88rem;margin-top:2px}
   .suggest-card em{font-style:normal;display:inline-block;margin-top:6px;background:var(--accent-soft);color:var(--ink);border-radius:999px;padding:3px 8px;font-size:.75rem;font-weight:700}
+  .suggest-card.selected{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+  .suggest-card .suggest-picked{display:none;margin-top:8px;color:var(--accent);font-weight:800;font-size:.85rem}
+  .suggest-card.selected .suggest-picked{display:block}
+  .suggest-map{display:inline-block;margin-top:8px;color:var(--accent);font-weight:700;font-size:.85rem;text-decoration:none}
+  .suggest-map:hover{text-decoration:underline}
+  .suggest-card .suggest-pick:focus-visible,.suggest-map:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .rec{display:inline-block;background:var(--accent);color:var(--accent-ink);border-radius:6px;padding:2px 8px;font-size:.72rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;margin-bottom:6px}
 
   /* Vibe filter + shuffle + date card */
@@ -564,7 +571,7 @@
           <div id="suggestList" style="display:grid;gap:10px;margin-top:12px"></div>
           <p class="hint" id="suggestEmpty">No area yet — choose one and I'll drop in restaurants, pubs, lounges, arcades, galleries or whatever fits what you picked in Step 2.</p>
         </div>
-        <p class="hint" style="margin-top:12px">Want to see them on a map? Tap any suggestion above — it opens in Google Maps.</p>
+        <p class="hint" style="margin-top:12px">Tap a suggestion to pick it as your spot — you stay right here on this page. Each card also has a “View on Maps” link if you want to check where it is first.</p>
       </div>
       <div class="field">
         <span class="f" id="coverLabel">And the bill — how do you like to handle it?</span>
@@ -720,7 +727,7 @@
     step: 1,
     name: "", email: "", handle: "", platform: "Instagram", how: "",
     job: "", interests: [], fact: "",
-    xp: "", xpDur: "", xpEmoji: "✨", xpCat: "", suggested: [],
+    xp: "", xpDur: "", xpEmoji: "✨", xpCat: "", suggested: [], spot: "",
     food: "", area: "", cover: "", vibe: "", notes: "",
     dateISO: "", dateLabel: "", time: "", altTime: "",
     vibeFilter: "all", shufflesLeft: 2
@@ -820,29 +827,50 @@
     var intro = document.getElementById("suggestIntro");
     if(!box) return;
     if(!state.area){
-      box.innerHTML = ""; state.suggested = [];
+      box.innerHTML = ""; state.suggested = []; state.spot = "";
       if(empty) empty.style.display = "block";
       title.textContent = "Spots that fit what you picked";
       return;
     }
     var list = getSuggestions();
+    if(state.spot && !list.some(function(x){ return x[0] === state.spot; })) state.spot = "";
     state.suggested = list.map(function(x){ return x[0]; });
     if(empty) empty.style.display = list.length ? "none" : "block";
     title.textContent = state.xp ? ("For " + state.xp + " in " + state.area) : ("Good spots in " + state.area);
     intro.textContent = state.xpCat === "foodie" || state.xpCat === "nightout"
-      ? "Matched to your pick + your area. Every food spot here has real vegan options for me — some are fully vegan, most are mixed-menu places where you can order whatever you love."
-      : "Matched to your pick + your area. Tap one to see it on the map — final spot is something we confirm together.";
+      ? "Matched to your pick + your area. Every food spot here has real vegan options for me — some are fully vegan, most are mixed-menu places where you can order whatever you love. Tap one to pick it as your spot."
+      : "Matched to your pick + your area. Tap one to pick it as your spot — each card has a View on Maps link if you want to check where it is. The final spot is something we confirm together.";
     box.innerHTML = "";
     list.forEach(function(item){
-      var a = document.createElement("a");
-      a.className = "suggest-card";
-      a.href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(item[0] + " Toronto");
-      a.target = "_blank"; a.rel = "noopener noreferrer";
+      var card = document.createElement("div");
+      card.className = "suggest-card" + (state.spot === item[0] ? " selected" : "");
+      var pick = document.createElement("button");
+      pick.type = "button";
+      pick.className = "suggest-pick";
+      pick.setAttribute("aria-pressed", state.spot === item[0] ? "true" : "false");
+      pick.setAttribute("aria-label", "Pick " + item[0] + " as your spot");
       var b = document.createElement("b"); b.textContent = item[0];
       var s = document.createElement("span"); s.textContent = item[1];
       var e = document.createElement("em"); e.textContent = item[2];
-      a.appendChild(b); a.appendChild(s); a.appendChild(e);
-      box.appendChild(a);
+      var picked = document.createElement("span");
+      picked.className = "suggest-picked";
+      picked.textContent = "✓ Your pick — it rides along with your request";
+      pick.appendChild(b); pick.appendChild(s); pick.appendChild(e); pick.appendChild(picked);
+      pick.addEventListener("click", function(){
+        state.spot = (state.spot === item[0]) ? "" : item[0];
+        renderSuggestions();
+        var btns = box.querySelectorAll(".suggest-pick");
+        for(var i=0;i<btns.length;i++){
+          if(btns[i].getAttribute("aria-label") === "Pick " + item[0] + " as your spot"){ btns[i].focus(); break; }
+        }
+      });
+      var map = document.createElement("a");
+      map.className = "suggest-map";
+      map.href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(item[0].split(" — ")[0] + " Toronto");
+      map.target = "_blank"; map.rel = "noopener noreferrer";
+      map.textContent = "View on Maps ↗";
+      card.appendChild(pick); card.appendChild(map);
+      box.appendChild(card);
     });
     updateDateCard();
   }
@@ -1189,6 +1217,7 @@
       ["Vibe", esc(state.vibe)],
       ["When", whenLabel]
     ];
+    if(state.spot) rows.push(["Spot you'd love", esc(state.spot)]);
     if(state.suggested && state.suggested.length) rows.push(["Suggested spots for this area", state.suggested.join(" · ")]);
     if(social) rows.splice(2, 0, ["Social", social]);
     if(state.job) rows.push(["What I do", state.job]);
@@ -1217,6 +1246,7 @@
       "When: " + whenLabel.replace(" (Toronto)", " (Toronto time)")
     ];
     if(social) lines.splice(3, 0, "Social: " + social + " — " + profileURL());
+    if(state.spot) lines.push("Spot I'd love: " + esc(state.spot));
     if(state.suggested && state.suggested.length) lines.push("Suggested spots in " + esc(state.area) + ": " + state.suggested.join(" · "));
     if(state.job) lines.push("What I do: " + state.job);
     if(state.interests.length) lines.push("Into: " + state.interests.join(", "));
